@@ -26,6 +26,8 @@ publish-jobs = ["homebrew"]
 
 # Windows ARM64 使用 GitHub 官方 native runner,避免交叉编译问题
 [dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"
+x86_64-apple-darwin = "macos-15-intel"
 aarch64-pc-windows-msvc = "windows-11-arm"
 
 [dist.github-action-commits]
