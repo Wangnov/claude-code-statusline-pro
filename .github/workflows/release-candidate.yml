@@ -98,7 +98,7 @@ jobs:
             *-windows-*)
               archive="${archive_dir}/claude-code-statusline-pro-${target}.zip"
               bin_name="claude-code-statusline-pro.exe"
-              unzip -q "$archive" -d "$tmp"
+              python -m zipfile -e "$archive" "$tmp"
               ;;
             *)
               archive="${archive_dir}/claude-code-statusline-pro-${target}.tar.xz"
