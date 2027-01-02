@@ -62,6 +62,7 @@ fn build_dev_scenario() -> InputData {
             cache_write_tokens: Some(0),
         }),
         extra: json!({
+            "output_tokens_per_second": 100.0,
             "__mock__": {
                 "tokensUsage": {
                     "context_used": 1_840u64,
@@ -100,6 +101,7 @@ fn build_critical_scenario() -> InputData {
             cache_write_tokens: Some(2_000),
         }),
         extra: json!({
+            "output_tokens_per_second": 100.0,
             "__mock__": {
                 "tokensUsage": {
                     "context_used": 125_000u64,
@@ -132,6 +134,7 @@ fn build_thinking_scenario() -> InputData {
             cache_write_tokens: Some(0),
         }),
         extra: json!({
+            "output_tokens_per_second": 100.0,
             "__mock__": {
                 "tokensUsage": {
                     "context_used": 12_700u64,
@@ -164,6 +167,7 @@ fn build_complete_scenario() -> InputData {
             cache_write_tokens: Some(800),
         }),
         extra: json!({
+            "output_tokens_per_second": 100.0,
             "__mock__": {
                 "tokensUsage": {
                     "context_used": 36_000u64,
@@ -196,6 +200,7 @@ fn build_error_scenario() -> InputData {
             cache_write_tokens: Some(0),
         }),
         extra: json!({
+            "output_tokens_per_second": 100.0,
             "__mock__": {
                 "tokensUsage": {
                     "context_used": 7_000u64,

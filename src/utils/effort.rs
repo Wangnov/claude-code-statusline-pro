@@ -23,6 +23,7 @@ pub enum EffortLevel {
     High,
     XHigh,
     Max,
+    Ultra,
 }
 
 impl EffortLevel {
@@ -34,6 +35,7 @@ impl EffortLevel {
             "high" => Some(Self::High),
             "xhigh" => Some(Self::XHigh),
             "max" => Some(Self::Max),
+            "ultra" => Some(Self::Ultra),
             _ => None,
         }
     }
@@ -46,6 +48,7 @@ impl EffortLevel {
             Self::High => "●",
             Self::XHigh => "◉",
             Self::Max => "◈",
+            Self::Ultra => "◆",
         }
     }
 }
@@ -89,6 +92,11 @@ pub fn resolve_effort_level(input: &InputData) -> Option<EffortLevel> {
 /// snapshot, rather than whatever the process environment currently holds.
 #[must_use]
 pub fn resolve_effort_level_with(input: &InputData, env: &EffortEnv) -> Option<EffortLevel> {
+    // The live session level wins over configured defaults.
+    if let Some(level) = input.extra.pointer("/effort/level").and_then(Value::as_str) {
+        return EffortLevel::from_value(level);
+    }
+
     if !has_claude_code_context(input, env) {
         return None;
     }
@@ -156,6 +164,33 @@ mod tests {
         assert_eq!(EffortLevel::High.symbol(), "●");
         assert_eq!(EffortLevel::XHigh.symbol(), "◉");
         assert_eq!(EffortLevel::Max.symbol(), "◈");
+        assert_eq!(EffortLevel::Ultra.symbol(), "◆");
+    }
+
+    #[test]
+    fn test_input_effort_takes_priority_over_env() {
+        let env = EffortEnv {
+            env_level: Some("low".to_string()),
+            claude_code_active: true,
+            home: None,
+        };
+        let with_level = |level: &str| InputData {
+            extra: serde_json::json!({"effort": {"level": level}}),
+            ..InputData::default()
+        };
+
+        assert_eq!(
+            resolve_effort_level_with(&with_level("xhigh"), &env),
+            Some(EffortLevel::XHigh)
+        );
+        assert_eq!(
+            resolve_effort_level_with(&with_level("ultra"), &env),
+            Some(EffortLevel::Ultra)
+        );
+        assert_eq!(
+            resolve_effort_level_with(&with_level("minimal"), &env),
+            None
+        );
     }
 
     #[test]

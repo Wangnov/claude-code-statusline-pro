@@ -6,6 +6,7 @@ use super::base::{Component, ComponentFactory, ComponentOutput, RenderContext};
 use crate::config::{BaseComponentConfig, Config, SpeedComponentConfig};
 use crate::storage;
 use async_trait::async_trait;
+use serde_json::Value;
 
 /// Speed component.
 pub struct SpeedComponent {
@@ -27,9 +28,13 @@ impl SpeedComponent {
     }
 
     async fn load_speed(ctx: &RenderContext) -> Option<f64> {
-        // Preview must not touch real storage; show a stable sample instead.
+        let provided = ctx.input.extra.get("output_tokens_per_second");
+        if let Some(speed) = provided.and_then(Value::as_f64) {
+            return Some(speed);
+        }
+        // Preview must not touch real storage.
         if ctx.preview_mode {
-            return Some(100.0);
+            return None;
         }
 
         let session_id = ctx.input.session_id.as_deref()?;

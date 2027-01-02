@@ -12,13 +12,15 @@ use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args as ClapArgs, Parser, Subcommand};
 use claude_code_statusline_pro::{
     config::{
-        AutoDetect, ConfigLoader, ConfigSourceType, CreateConfigOptions, TerminalCapabilityHint,
+        AutoDetect, Config, ConfigLoader, ConfigSourceType, CreateConfigOptions,
+        TerminalCapabilityHint,
     },
     core::{GeneratorOptions, InputData, StatuslineGenerator},
 };
 use dialoguer::Confirm;
 use toml_edit::{Array, DocumentMut, Item, Table, Value as TomlEditValue};
 
+mod codex_mcp;
 mod mock_data;
 mod tui;
 use mock_data::MockDataGenerator;
@@ -90,6 +92,8 @@ enum Commands {
     Validate { file: Option<String> },
     /// 环境诊断
     Doctor,
+    /// 作为 Codex 自定义状态栏运行（stdio MCP server）
+    CodexMcp,
 }
 
 #[derive(ClapArgs, Debug, Default)]
@@ -196,23 +200,21 @@ async fn main() -> Result<()> {
         Some(Commands::Theme(args)) => handle_theme(args).await?,
         Some(Commands::Validate { file }) => handle_validate(file.as_deref()).await?,
         Some(Commands::Doctor) => handle_doctor().await?,
+        Some(Commands::CodexMcp) => codex_mcp::serve(&cli).await?,
         None => handle_run(&cli).await?,
     }
 
     Ok(())
 }
 
-async fn handle_run(cli: &Cli) -> Result<()> {
-    // Debug: 输出所有CLI参数
-    if cli.debug {
-        eprintln!("[调试] CLI参数:");
-        eprintln!("  - preset: {:?}", cli.preset);
-        eprintln!("  - preset_override: {:?}", cli.preset_override);
-        eprintln!("  - theme: {:?}", cli.theme);
-        eprintln!("  - config: {:?}", cli.config);
-        eprintln!("  - debug: {}", cli.debug);
-    }
+/// 一次渲染所需的配置：已合并各配置层并应用 CLI 覆盖。
+struct Runtime {
+    loader: ConfigLoader,
+    config: Config,
+    options: GeneratorOptions,
+}
 
+async fn load_runtime(cli: &Cli) -> Result<Runtime> {
     let mut loader = ConfigLoader::new();
     let mut config = loader.load(cli.config.as_deref()).await?;
 
@@ -261,6 +263,30 @@ async fn handle_run(cli: &Cli) -> Result<()> {
     if let Some(preset) = preset_override {
         options = options.with_preset(preset);
     }
+
+    Ok(Runtime {
+        loader,
+        config,
+        options,
+    })
+}
+
+async fn handle_run(cli: &Cli) -> Result<()> {
+    // Debug: 输出所有CLI参数
+    if cli.debug {
+        eprintln!("[调试] CLI参数:");
+        eprintln!("  - preset: {:?}", cli.preset);
+        eprintln!("  - preset_override: {:?}", cli.preset_override);
+        eprintln!("  - theme: {:?}", cli.theme);
+        eprintln!("  - config: {:?}", cli.config);
+        eprintln!("  - debug: {}", cli.debug);
+    }
+
+    let Runtime {
+        loader,
+        config,
+        options,
+    } = load_runtime(cli).await?;
 
     let mut generator = StatuslineGenerator::new(config.clone(), options);
 
@@ -680,7 +706,7 @@ async fn handle_doctor() -> Result<()> {
     Ok(())
 }
 
-fn apply_runtime_overrides(cli: &Cli, config: &mut claude_code_statusline_pro::config::Config) {
+fn apply_runtime_overrides(cli: &Cli, config: &mut Config) {
     if cli.no_colors {
         config.style.enable_colors = AutoDetect::Bool(false);
     }

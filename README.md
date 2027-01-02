@@ -86,6 +86,25 @@ npm --version
 📁 my-project | 🤖 S4 | 🌿 main | 📊 [████████████░░░] 80.1%(160k/200k) | $21.07 | ✅ Ready
 ```
 
+### 🤖 在 Codex 中使用
+
+Codex CLI 0.180.0 起支持自定义状态栏。ccsp 可以作为 MCP server 接入，与 Claude Code 共用同一份配置和主题：
+
+```bash
+codex mcp add ccsp -- npx -y ccsp@latest codex-mcp
+```
+
+新开一个 Codex 会话，输入 `/statusline`，选择 **Claude Code Statusline Pro** 即可。修改配置文件后会自动生效，无需重启。
+
+主题、预设等参数写在 `codex-mcp` 之前，例如 `npx -y ccsp@latest --theme capsule --force-nerd-font codex-mcp`。
+
+与 Claude Code 中的差异：
+
+- **图标**：Codex 不会把终端信息传给 MCP server，自动检测可能失效。图标不对时请使用 `--force-nerd-font` 或 `--force-emoji`。
+- **费用**：使用 Codex 估算的会话费用；Codex 未提供时不显示。
+- **状态**：只有 Ready、Thinking、Tool 三种，没有工具名和错误详情；Codex 只在等待后台终端时显示 Tool。
+- **输出速度**：读取 Codex 本地会话日志计算。如果自定义了 `CODEX_HOME`，添加时需附带 `--env CODEX_HOME=<路径>`。
+
 ### 🎯 快速配置指南
 
 #### 预设系统 - 字母组合配置
