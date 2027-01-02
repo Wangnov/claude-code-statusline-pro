@@ -90,33 +90,13 @@ npm --version
 
 Codex CLI 0.180.0 起支持自定义状态栏。ccsp 通过 MCP 接入，与 Claude Code 共用同一份配置和主题。
 
-#### 从源码安装此 fork
-
-此 fork 的改动不发布到 npm。请先安装 Git、Rust 1.88 或更高版本和 Cargo，然后执行以下命令（macOS / Linux）：
-
 ```bash
-git clone https://github.com/caidaoli/claude-code-statusline-pro.git
-cd claude-code-statusline-pro
-cargo build --release --locked
-codex mcp add ccsp -- "$PWD/target/release/claude-code-statusline-pro" codex-mcp
+codex mcp add ccsp -- npx -y ccsp@latest codex-mcp
 ```
 
 新开一个 Codex 会话，输入 `/statusline`，依次选择 **Choose a status line provider** 和 **Claude Code Statusline Pro** 即可。修改配置文件后会自动生效，无需重启。
 
-主题、预设等参数写在 `codex-mcp` 之前，例如 `codex mcp add ccsp -- "$PWD/target/release/claude-code-statusline-pro" --theme capsule --force-nerd-font codex-mcp`。
-
-要在 Claude Code 中使用此 fork，请把 `~/.claude/settings.json` 中 `statusLine` 的 `command` 改为 `target/release/claude-code-statusline-pro` 的绝对路径。
-
-#### 更新此 fork
-
-在原仓库目录中执行：
-
-```bash
-git pull --ff-only
-cargo build --release --locked
-```
-
-重启 Codex 即可使用新版。Codex 保存的是可执行文件的绝对路径，只有路径变化时才需要重新注册。
+主题、预设等参数写在 `codex-mcp` 之前，例如 `codex mcp add ccsp -- npx -y ccsp@latest --theme capsule --force-nerd-font codex-mcp`。
 
 #### 与 Claude Code 中的差异
 
