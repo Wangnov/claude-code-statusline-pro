@@ -284,6 +284,9 @@ pub struct ComponentsConfig {
     pub rate_limit: RateLimitComponentConfig,
 
     #[serde(default)]
+    pub speed: SpeedComponentConfig,
+
+    #[serde(default)]
     pub status: StatusComponentConfig,
 }
 
@@ -809,6 +812,28 @@ impl Default for RateLimitComponentConfig {
             show_five_hour: true,
             show_seven_day: true,
             show_reset: true,
+        }
+    }
+}
+
+/// Speed component configuration
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SpeedComponentConfig {
+    #[serde(flatten)]
+    pub base: BaseComponentConfig,
+}
+
+impl Default for SpeedComponentConfig {
+    fn default() -> Self {
+        Self {
+            base: BaseComponentConfig {
+                enabled: true,
+                icon_color: "cyan".to_string(),
+                text_color: "white".to_string(),
+                emoji_icon: "⚡".to_string(),
+                nerd_icon: "\u{f0e7}".to_string(),
+                text_icon: "[V]".to_string(),
+            },
         }
     }
 }

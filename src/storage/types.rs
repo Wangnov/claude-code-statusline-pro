@@ -107,6 +107,8 @@ pub struct SessionHistory {
     #[serde(default)]
     pub tokens: Option<TokenHistory>,
     #[serde(default)]
+    pub output_speed: OutputSpeed,
+    #[serde(default)]
     pub model_usage: Vec<ModelUsageEntry>,
 }
 
@@ -222,6 +224,79 @@ pub struct TokenHistory {
     pub last_message_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_timestamp: Option<String>,
+}
+
+/// Output throughput of recent API requests, decayed by generation time.
+///
+/// Dividing decayed tokens by decayed seconds weights requests by duration, so
+/// short replies dominated by time to first token barely move the reading.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct OutputSpeed {
+    /// Start of the latest request; kept across incremental transcript reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_started_at: Option<DateTime<Utc>>,
+    /// Model the samples belong to; switching models discards them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Decayed total of requests before the latest one.
+    #[serde(default)]
+    pub history: SpeedSample,
+    /// Latest request, replaced as further lines of its response arrive.
+    #[serde(default)]
+    pub latest: SpeedSample,
+}
+
+/// Output tokens and the whole request time, including time to first token.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default)]
+pub struct SpeedSample {
+    pub tokens: f64,
+    pub seconds: f64,
+}
+
+impl OutputSpeed {
+    /// Generation time after which a past request counts half.
+    const HALF_LIFE_SECONDS: f64 = 30.0;
+    /// Shorter requests are cached or instant replies whose rate means nothing.
+    const MIN_REQUEST_SECONDS: f64 = 0.1;
+
+    pub fn begin_request(&mut self, started_at: DateTime<Utc>) {
+        self.history = self.total();
+        self.latest = SpeedSample::default();
+        self.request_started_at = Some(started_at);
+    }
+
+    pub fn record_response(&mut self, model: Option<&str>, tokens: u32, at: DateTime<Utc>) {
+        let Some(started_at) = self.request_started_at else {
+            return;
+        };
+        let seconds = (at - started_at).as_seconds_f64();
+        if tokens == 0 || seconds < Self::MIN_REQUEST_SECONDS {
+            return;
+        }
+
+        if self.model.as_deref() != model {
+            self.model = model.map(str::to_string);
+            self.history = SpeedSample::default();
+        }
+        self.latest = SpeedSample {
+            tokens: f64::from(tokens),
+            seconds,
+        };
+    }
+
+    #[must_use]
+    pub fn tokens_per_second(&self) -> Option<f64> {
+        let total = self.total();
+        (total.seconds > 0.0).then_some(total.tokens / total.seconds)
+    }
+
+    fn total(&self) -> SpeedSample {
+        let decay = (-self.latest.seconds / Self::HALF_LIFE_SECONDS).exp2();
+        SpeedSample {
+            tokens: self.history.tokens.mul_add(decay, self.latest.tokens),
+            seconds: self.history.seconds.mul_add(decay, self.latest.seconds),
+        }
+    }
 }
 
 /// Track which models have been observed during this session.

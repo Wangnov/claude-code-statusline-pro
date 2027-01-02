@@ -182,3 +182,19 @@ pub async fn get_session_tokens(session_id: &str) -> Result<Option<TokenHistory>
 
     Ok(snapshot.and_then(|snap| snap.history.tokens))
 }
+
+/// Retrieve the decayed output speed (tokens per second) of recent requests.
+///
+/// # Errors
+///
+/// Returns an error when snapshot data cannot be loaded or parsed from disk.
+pub async fn get_session_output_speed(session_id: &str) -> Result<Option<f64>> {
+    let session_id = session_id.to_string();
+    let snapshot = task::spawn_blocking(move || {
+        let manager = StorageManager::new()?;
+        manager.get_snapshot(&session_id)
+    })
+    .await??;
+
+    Ok(snapshot.and_then(|snap| snap.history.output_speed.tokens_per_second()))
+}

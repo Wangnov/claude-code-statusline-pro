@@ -23,6 +23,7 @@ const POWERLINE_PALETTE: &[(&str, &str)] = &[
     ("tokens", "yellow"),
     ("usage", "orange"),
     ("rate_limit", "magenta"),
+    ("speed", "cyan"),
     ("status", "magenta"),
 ];
 
@@ -33,6 +34,7 @@ const CAPSULE_PALETTE: &[(&str, &str)] = &[
     ("tokens", "yellow"),
     ("usage", "bright_orange"),
     ("rate_limit", "bright_magenta"),
+    ("speed", "cyan"),
     ("status", "bright_magenta"),
 ];
 
@@ -159,8 +161,8 @@ impl StatuslineGenerator {
     fn initialize_components(&mut self) {
         use crate::components::{
             BranchComponentFactory, ModelComponentFactory, ProjectComponentFactory,
-            RateLimitComponentFactory, StatusComponentFactory, TokensComponentFactory,
-            UsageComponentFactory,
+            RateLimitComponentFactory, SpeedComponentFactory, StatusComponentFactory,
+            TokensComponentFactory, UsageComponentFactory,
         };
 
         // Register all component factories
@@ -180,6 +182,8 @@ impl StatuslineGenerator {
             "rate_limit".to_string(),
             Box::new(RateLimitComponentFactory),
         );
+        self.component_registry
+            .insert("speed".to_string(), Box::new(SpeedComponentFactory));
     }
 
     fn refresh_multiline_renderer(&mut self) {
@@ -225,6 +229,7 @@ impl StatuslineGenerator {
                 'T' => Some("tokens"),
                 'U' => Some("usage"),
                 'R' => Some("rate_limit"),
+                'V' => Some("speed"),
                 'S' => Some("status"),
                 _ => None,
             })
@@ -375,6 +380,7 @@ impl StatuslineGenerator {
             "tokens" => self.config.components.tokens.base.icon_color.clone(),
             "usage" => self.config.components.usage.base.icon_color.clone(),
             "rate_limit" => self.config.components.rate_limit.base.icon_color.clone(),
+            "speed" => self.config.components.speed.base.icon_color.clone(),
             "status" => self.config.components.status.base.icon_color.clone(),
             other => {
                 eprintln!(
@@ -419,6 +425,7 @@ impl StatuslineGenerator {
             "tokens".to_string(),
             "usage".to_string(),
             "rate_limit".to_string(),
+            "speed".to_string(),
             "status".to_string(),
         ];
 
@@ -518,8 +525,8 @@ mod tests {
         let order = StatuslineGenerator::parse_preset("PM-BT");
         assert_eq!(order, vec!["project", "model", "branch", "tokens"]);
 
-        let order = StatuslineGenerator::parse_preset("UR");
-        assert_eq!(order, vec!["usage", "rate_limit"]);
+        let order = StatuslineGenerator::parse_preset("URV");
+        assert_eq!(order, vec!["usage", "rate_limit", "speed"]);
     }
 
     #[test]

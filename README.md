@@ -19,7 +19,7 @@
 - 🛠️ **灵活的配置系统**: 支持TOML配置文件和命令行参数覆盖
 - 📊 **精准Token计算**: 与Claude官方API完全一致的token统计，支持渐变可视化进度条
 - 🧠 **智能状态识别**: 基于tokens数量精准识别Thinking vs Ready状态
-- 🚀 **预设系统**: 通过字母组合快速配置组件排布 (`PMBTURS`, `MT`, `BT`)
+- 🚀 **预设系统**: 通过字母组合快速配置组件排布 (`PMBTURVS`, `MT`, `BT`)
 - 🌈 **跨平台兼容**: Windows、macOS、Linux智能适配，支持各种终端
 - 🧩 **多行小组件系统**: 支持网格布局、静态/ API 数据源、检测与过滤器，自由扩展状态栏
 - ⚡ **高性能优化**: 缓存机制，300ms更新间隔，符合Claude Code官方建议
@@ -98,6 +98,7 @@ npm --version
 - **T** = Tokens (Token使用情况)
 - **U** = Usage (使用量统计)
 - **R** = Rate Limit (Claude.ai 订阅计划 5h / 7d 限额)
+- **V** = Speed (近期请求的加权输出速度 tok/s，含首字等待)
 - **S** = Status (状态信息)
 
 #### 快速配置命令
@@ -106,7 +107,7 @@ npm --version
 
 ```bash
 # 显示所有组件（推荐）
-npx ccsp@latest --preset PMBTURS --theme powerline
+npx ccsp@latest --preset PMBTURVS --theme powerline
 
 # 只显示模型、Token和使用量
 npx ccsp@latest --preset MTU --theme classic
@@ -335,7 +336,7 @@ npx ccsp@latest config init --force
 
 ```toml
 # 默认预设和主题
-preset = "PMBTURS"
+preset = "PMBTURVS"
 theme = "powerline"
 
 # 主题特性配置
@@ -346,7 +347,7 @@ fine_progress = true
 
 # 组件顺序配置
 [components]
-order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "status"]
+order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "speed", "status"]
 
 # Token组件详细配置
 [components.tokens]
@@ -486,7 +487,7 @@ echo '{"model":{"id":"claude-sonnet-4"}}' | npx ccsp@latest --preset MT --theme 
 - 🛠️ **Flexible Configuration System**: Support for TOML configuration files and command-line parameter overrides
 - 📊 **Precise Token Calculation**: Token statistics fully consistent with Claude's official API, supporting gradient visualization progress bar
 - 🧠 **Smart Status Recognition**: Precise identification of Thinking vs Ready status based on token count
-- 🚀 **Preset System**: Quick component configuration through letter combinations (`PMBTURS`, `MT`, `BT`)
+- 🚀 **Preset System**: Quick component configuration through letter combinations (`PMBTURVS`, `MT`, `BT`)
 - 🌈 **Cross-platform Compatibility**: Smart adaptation for Windows, macOS, Linux, supporting various terminals
 - 🧩 **Multiline Widget System**: Grid-based widgets with static/API sources, auto-detection, and JSONPath filters
 - ⚡ **High Performance Optimization**: Caching mechanism, 300ms update interval, following Claude Code official recommendations
@@ -565,6 +566,7 @@ Quickly customize status bar content through simple letter combinations:
 - **T** = Tokens (token usage)
 - **U** = Usage (usage statistics)
 - **R** = Rate Limit (Claude.ai subscription 5h / 7d limits)
+- **V** = Speed (weighted output tok/s of recent requests, including time to first token)
 - **S** = Status (status information)
 
 #### Quick Configuration Commands
@@ -573,7 +575,7 @@ Note: These commands are all written in settings.json, not executed directly in 
 
 ```bash
 # Show all components (recommended)
-npx ccsp@latest --preset PMBTURS --theme powerline
+npx ccsp@latest --preset PMBTURVS --theme powerline
 
 # Show only model, tokens, and usage
 npx ccsp@latest --preset MTU --theme classic
@@ -802,7 +804,7 @@ After system initialization, a complete `config.toml` configuration file will be
 
 ```toml
 # Default preset and theme
-preset = "PMBTURS"
+preset = "PMBTURVS"
 theme = "powerline"
 
 # Theme feature configuration
@@ -813,7 +815,7 @@ fine_progress = true
 
 # Component order configuration
 [components]
-order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "status"]
+order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "speed", "status"]
 
 # Token component detailed configuration
 [components.tokens]
