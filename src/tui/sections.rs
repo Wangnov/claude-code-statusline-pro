@@ -462,6 +462,31 @@ pub static SECTIONS: &[Section] = &[
             },
         ],
     },
+    // ============== Speed 组件 ==============
+    Section {
+        title: "Speed",
+        help: "Speed 组件 — 近期请求的加权输出速度 (tok/s)",
+        fields: &[
+            Field {
+                label: "enabled",
+                path: "components.speed.enabled",
+                kind: FieldKind::Bool,
+                help: "启用 speed 组件。",
+            },
+            Field {
+                label: "icon_color",
+                path: "components.speed.icon_color",
+                kind: FieldKind::Color,
+                help: "图标颜色。",
+            },
+            Field {
+                label: "text_color",
+                path: "components.speed.text_color",
+                kind: FieldKind::Color,
+                help: "文本颜色。",
+            },
+        ],
+    },
     // ============== Status 组件 ==============
     Section {
         title: "状态",

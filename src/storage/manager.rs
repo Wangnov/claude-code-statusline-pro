@@ -7,15 +7,15 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde_json::Map;
 use serde_json::Value;
 use tokio::fs as async_fs;
 
 use super::project_resolver::ProjectResolver;
 use super::types::{
-    CostMetrics, ModelUsageEntry, SessionHistory, SessionSnapshot, StorageConfig, StoragePaths,
-    TokenHistory,
+    CostMetrics, ModelUsageEntry, OutputSpeed, SessionHistory, SessionSnapshot, StorageConfig,
+    StoragePaths, TokenHistory,
 };
 use super::{current_runtime_config, current_runtime_project_id, set_runtime_project_id};
 use crate::utils;
@@ -282,6 +282,7 @@ impl StorageManager {
             &mut current_offset,
             &mut processed_messages,
             &mut latest_tokens,
+            &mut snapshot.history.output_speed,
         )?;
 
         snapshot.transcript_state.transcript_path = Some(transcript_path.to_string());
@@ -310,6 +311,7 @@ impl StorageManager {
         current_offset: &mut u64,
         processed_messages: &mut u64,
         latest_tokens: &mut Option<TokenHistory>,
+        output_speed: &mut OutputSpeed,
     ) -> Result<()> {
         loop {
             buffer.clear();
@@ -334,6 +336,8 @@ impl StorageManager {
                 Err(_) => continue,
             };
 
+            Self::update_output_speed(output_speed, &value);
+
             if Self::is_compact_summary(&value) {
                 *latest_tokens = Some(Self::token_entry_from_summary(&value));
                 continue;
@@ -345,6 +349,30 @@ impl StorageManager {
         }
 
         Ok(())
+    }
+
+    fn update_output_speed(speed: &mut OutputSpeed, value: &Value) {
+        let Some(timestamp) = value
+            .get("timestamp")
+            .and_then(Value::as_str)
+            .and_then(|raw| raw.parse::<DateTime<Utc>>().ok())
+        else {
+            return;
+        };
+
+        match value.get("type").and_then(Value::as_str) {
+            Some("api-request") => speed.begin_request(timestamp),
+            Some("assistant") => {
+                let output_tokens = value
+                    .pointer("/message/usage/output_tokens")
+                    .and_then(Value::as_u64)
+                    .and_then(|tokens| u32::try_from(tokens).ok())
+                    .unwrap_or(0);
+                let model = value.pointer("/message/model").and_then(Value::as_str);
+                speed.record_response(model, output_tokens, timestamp);
+            }
+            _ => {}
+        }
     }
 
     fn is_compact_summary(value: &Value) -> bool {

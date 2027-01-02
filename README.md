@@ -19,7 +19,7 @@
 - 🛠️ **灵活的配置系统**: 支持TOML配置文件和命令行参数覆盖
 - 📊 **精准Token计算**: 与Claude官方API完全一致的token统计，支持渐变可视化进度条
 - 🧠 **智能状态识别**: 基于tokens数量精准识别Thinking vs Ready状态
-- 🚀 **预设系统**: 通过字母组合快速配置组件排布 (`PMBTURS`, `MT`, `BT`)
+- 🚀 **预设系统**: 通过字母组合快速配置组件排布 (`PMBTURVS`, `MT`, `BT`)
 - 🌈 **跨平台兼容**: Windows、macOS、Linux智能适配，支持各种终端
 - 🧩 **多行小组件系统**: 支持网格布局、静态/ API 数据源、检测与过滤器，自由扩展状态栏
 - ⚡ **高性能优化**: 缓存机制，300ms更新间隔，符合Claude Code官方建议
@@ -86,6 +86,26 @@ npm --version
 📁 my-project | 🤖 S4 | 🌿 main | 📊 [████████████░░░] 80.1%(160k/200k) | $21.07 | ✅ Ready
 ```
 
+### 🤖 在 Codex 中使用
+
+Codex CLI 0.180.0 起支持自定义状态栏。ccsp 通过 MCP 接入，与 Claude Code 共用同一份配置和主题。
+
+```bash
+codex mcp add ccsp -- npx -y ccsp@latest codex-mcp
+```
+
+新开一个 Codex 会话，输入 `/statusline`，依次选择 **Choose a status line provider** 和 **Claude Code Statusline Pro** 即可。修改配置文件后会自动生效，无需重启。
+
+主题、预设等参数写在 `codex-mcp` 之前，例如 `codex mcp add ccsp -- npx -y ccsp@latest --theme capsule --force-nerd-font codex-mcp`。
+
+#### 与 Claude Code 中的差异
+
+- **图标**：Codex 不会把终端信息传给 MCP server，自动检测可能失效。图标不对时请使用 `--force-nerd-font` 或 `--force-emoji`。
+- **费用**：使用 Codex 估算的会话费用；Codex 未提供时不显示，例如使用 API key 或自定义 provider 时。
+- **上下文百分比**：按已用 token / 窗口大小计算，会比 Codex 自带状态栏的数值略高，后者扣除了固定基线。
+- **状态**：只有 Ready、Thinking、Tool 三种，没有工具名和错误详情；Codex 只在等待后台终端时显示 Tool。
+- **输出速度**：读取 Codex 本地会话日志计算。如果自定义了 `CODEX_HOME`，添加时需附带 `--env CODEX_HOME=<路径>`。
+
 ### 🎯 快速配置指南
 
 #### 预设系统 - 字母组合配置
@@ -98,6 +118,7 @@ npm --version
 - **T** = Tokens (Token使用情况)
 - **U** = Usage (使用量统计)
 - **R** = Rate Limit (Claude.ai 订阅计划 5h / 7d 限额)
+- **V** = Speed (近期请求的加权输出速度 tok/s，含首字等待)
 - **S** = Status (状态信息)
 
 #### 快速配置命令
@@ -106,7 +127,7 @@ npm --version
 
 ```bash
 # 显示所有组件（推荐）
-npx ccsp@latest --preset PMBTURS --theme powerline
+npx ccsp@latest --preset PMBTURVS --theme powerline
 
 # 只显示模型、Token和使用量
 npx ccsp@latest --preset MTU --theme classic
@@ -335,7 +356,7 @@ npx ccsp@latest config init --force
 
 ```toml
 # 默认预设和主题
-preset = "PMBTURS"
+preset = "PMBTURVS"
 theme = "powerline"
 
 # 主题特性配置
@@ -346,7 +367,7 @@ fine_progress = true
 
 # 组件顺序配置
 [components]
-order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "status"]
+order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "speed", "status"]
 
 # Token组件详细配置
 [components.tokens]
@@ -486,7 +507,7 @@ echo '{"model":{"id":"claude-sonnet-4"}}' | npx ccsp@latest --preset MT --theme 
 - 🛠️ **Flexible Configuration System**: Support for TOML configuration files and command-line parameter overrides
 - 📊 **Precise Token Calculation**: Token statistics fully consistent with Claude's official API, supporting gradient visualization progress bar
 - 🧠 **Smart Status Recognition**: Precise identification of Thinking vs Ready status based on token count
-- 🚀 **Preset System**: Quick component configuration through letter combinations (`PMBTURS`, `MT`, `BT`)
+- 🚀 **Preset System**: Quick component configuration through letter combinations (`PMBTURVS`, `MT`, `BT`)
 - 🌈 **Cross-platform Compatibility**: Smart adaptation for Windows, macOS, Linux, supporting various terminals
 - 🧩 **Multiline Widget System**: Grid-based widgets with static/API sources, auto-detection, and JSONPath filters
 - ⚡ **High Performance Optimization**: Caching mechanism, 300ms update interval, following Claude Code official recommendations
@@ -565,6 +586,7 @@ Quickly customize status bar content through simple letter combinations:
 - **T** = Tokens (token usage)
 - **U** = Usage (usage statistics)
 - **R** = Rate Limit (Claude.ai subscription 5h / 7d limits)
+- **V** = Speed (weighted output tok/s of recent requests, including time to first token)
 - **S** = Status (status information)
 
 #### Quick Configuration Commands
@@ -573,7 +595,7 @@ Note: These commands are all written in settings.json, not executed directly in 
 
 ```bash
 # Show all components (recommended)
-npx ccsp@latest --preset PMBTURS --theme powerline
+npx ccsp@latest --preset PMBTURVS --theme powerline
 
 # Show only model, tokens, and usage
 npx ccsp@latest --preset MTU --theme classic
@@ -802,7 +824,7 @@ After system initialization, a complete `config.toml` configuration file will be
 
 ```toml
 # Default preset and theme
-preset = "PMBTURS"
+preset = "PMBTURVS"
 theme = "powerline"
 
 # Theme feature configuration
@@ -813,7 +835,7 @@ fine_progress = true
 
 # Component order configuration
 [components]
-order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "status"]
+order = ["project", "model", "branch", "tokens", "usage", "rate_limit", "speed", "status"]
 
 # Token component detailed configuration
 [components.tokens]

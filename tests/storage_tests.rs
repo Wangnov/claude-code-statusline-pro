@@ -187,3 +187,80 @@ async fn test_snapshot_updates_tokens_from_transcript() -> anyhow::Result<()> {
     drop(temp_dir);
     Ok(())
 }
+
+#[tokio::test]
+async fn test_snapshot_updates_output_speed_from_transcript() -> anyhow::Result<()> {
+    let _guard = storage_test_mutex().lock().await;
+    let temp_dir = init_with_temp_storage("speed-project").await?;
+
+    let session_id = "speed-session";
+    let transcript_path = temp_dir.path().join("speed-session.jsonl");
+    let input = serde_json::json!({
+        "session_id": session_id,
+        "transcript_path": transcript_path,
+    });
+    let append = |lines: &[&str]| -> anyhow::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&transcript_path)?;
+        for line in lines {
+            writeln!(file, "{line}")?;
+        }
+        Ok(())
+    };
+
+    // Request start and response arrive in separate incremental reads.
+    append(&[r#"{"type":"api-request","timestamp":"2025-01-01T00:00:00.000Z"}"#])?;
+    storage::update_session_snapshot(&input).await?;
+    assert_eq!(storage::get_session_output_speed(session_id).await?, None);
+
+    // A response split over several lines is timed up to its last line.
+    append(&[
+        r#"{"type":"assistant","timestamp":"2025-01-01T00:00:01.000Z","message":{"model":"model-a","usage":{"output_tokens":300}}}"#,
+        r#"{"type":"assistant","timestamp":"2025-01-01T00:00:02.500Z","message":{"model":"model-a","usage":{"output_tokens":300}}}"#,
+    ])?;
+    storage::update_session_snapshot(&input).await?;
+    assert_eq!(
+        storage::get_session_output_speed(session_id).await?,
+        Some(120.0)
+    );
+
+    // The previous speed stays visible while a request is pending or failed.
+    append(&[
+        r#"{"type":"api-request","timestamp":"2025-01-01T00:01:00.000Z"}"#,
+        r#"{"type":"assistant","timestamp":"2025-01-01T00:01:01.000Z","message":{"model":"model-a","usage":{"output_tokens":0}}}"#,
+    ])?;
+    storage::update_session_snapshot(&input).await?;
+    assert_eq!(
+        storage::get_session_output_speed(session_id).await?,
+        Some(120.0)
+    );
+
+    // After 30s of generation the earlier request counts half: (150 + 300) / (1.25 + 30).
+    append(&[
+        r#"{"type":"api-request","timestamp":"2025-01-01T00:02:00.000Z"}"#,
+        r#"{"type":"assistant","timestamp":"2025-01-01T00:02:30.000Z","message":{"model":"model-a","usage":{"output_tokens":300}}}"#,
+    ])?;
+    storage::update_session_snapshot(&input).await?;
+    let speed = storage::get_session_output_speed(session_id)
+        .await?
+        .expect("speed should exist");
+    assert!((speed - 14.4).abs() < 1e-9, "unexpected speed {speed}");
+
+    // Switching models discards samples of the previous one.
+    append(&[
+        r#"{"type":"api-request","timestamp":"2025-01-01T00:03:00.000Z"}"#,
+        r#"{"type":"assistant","timestamp":"2025-01-01T00:03:02.000Z","message":{"model":"model-b","usage":{"output_tokens":400}}}"#,
+    ])?;
+    storage::update_session_snapshot(&input).await?;
+    assert_eq!(
+        storage::get_session_output_speed(session_id).await?,
+        Some(200.0)
+    );
+
+    std::env::remove_var("STATUSLINE_STORAGE_PATH");
+    reset_project_resolver();
+    drop(temp_dir);
+    Ok(())
+}

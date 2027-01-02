@@ -175,6 +175,7 @@ impl MultiLineRenderer {
             "tokens" => self.config.components.tokens.base.enabled,
             "usage" => self.config.components.usage.base.enabled,
             "rate_limit" => self.config.components.rate_limit.base.enabled,
+            "speed" => self.config.components.speed.base.enabled,
             "status" => self.config.components.status.base.enabled,
             _ => true,
         }
