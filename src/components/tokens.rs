@@ -99,6 +99,9 @@ impl TokensComponent {
         } else {
             percentage
         };
+        let total = percentage
+            .and_then(|percentage| auto_compact_window(used, total, percentage))
+            .unwrap_or(total);
 
         Some(TokenUsageInfo {
             used,
@@ -437,6 +440,19 @@ fn icon_for_kind(set: &crate::config::TokenIconSetConfig, kind: TokenStatusKind)
 enum TokenStatusKind {
     Backup,
     Critical,
+}
+
+/// Claude Code 2.1.336 起 `used_percentage` 以自动压缩窗口为分母，而 `context_window_size`
+/// 仍是模型完整窗口。仅当环境变量给出的窗口与官方百分比吻合时才采用，
+/// 旧版本或关闭自动压缩时百分比仍对应完整窗口。
+fn auto_compact_window(used: u64, total: u64, percentage: f64) -> Option<u64> {
+    let window = std::env::var("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+        .ok()?
+        .parse::<u64>()
+        .ok()?
+        .min(total);
+    let expected = to_f64(used) / to_f64(window) * 100.0;
+    ((expected - percentage).abs() <= 1.0).then_some(window)
 }
 
 fn rainbow_gradient_color(percentage: f64) -> (u8, u8, u8) {

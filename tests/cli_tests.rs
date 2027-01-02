@@ -49,6 +49,38 @@ fn cli_config_init_force_creates_files() {
 
 const CODEX_THREAD_ID: &str = "01a1ec19-38a7-7822-9682-6222aa051674";
 
+#[test]
+#[allow(deprecated)]
+fn tokens_total_matches_auto_compact_percentage() {
+    let render = |used_percentage: u64| {
+        let home = tempdir().expect("create temp home");
+        let input = json!({
+            "model": {"id": "claude-opus-5-6", "display_name": "Opus 5.6"},
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": used_percentage,
+                "current_usage": {"input_tokens": 2, "cache_read_input_tokens": 162_730}
+            }
+        });
+        let output = Command::cargo_bin("claude-code-statusline-pro")
+            .expect("binary available")
+            .current_dir(home.path())
+            .env("HOME", home.path())
+            .env("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200000")
+            .args(["--preset", "T", "--theme", "classic", "--no-colors"])
+            .write_stdin(input.to_string())
+            .output()
+            .expect("render statusline");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("utf-8 stdout")
+    };
+
+    let compact = render(81);
+    assert!(compact.contains("81.0% (162.7k/200k)"), "{compact:?}");
+    let full = render(16);
+    assert!(full.contains("16.0% (162.7k/1000k)"), "{full:?}");
+}
+
 /// 向 `codex-mcp` 逐行发送消息，返回解析后的全部回复。
 #[allow(deprecated)]
 fn codex_mcp(home: &Path, messages: &[&str]) -> Vec<Value> {
@@ -258,7 +290,16 @@ show_gradient = true
 #[test]
 fn codex_mcp_sets_background_on_rows() {
     let home = tempdir().expect("create temp home");
-    write_user_config(home.path(), "preset = \"M\"\ntheme = \"powerline\"\n");
+    write_user_config(
+        home.path(),
+        r#"
+preset = "M"
+theme = "powerline"
+
+[style]
+enable_nerd_font = true
+"#,
+    );
 
     let tree = read_codex_tree(home.path(), &codex_snapshot(home.path()));
     let segments = tree["children"][0]["children"].as_array().expect("row");

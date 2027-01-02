@@ -39,7 +39,8 @@ impl TerminalDetector {
         }
 
         // Detect individual capabilities
-        let color_support = if force_nerd_font || force_emoji {
+        let colors_disabled = matches!(enable_colors, AutoDetect::Bool(false));
+        let color_support = if (force_nerd_font || force_emoji) && !colors_disabled {
             ColorSupport::TrueColor // If we're forcing special fonts, assume full color support
         } else {
             Self::detect_color_support(enable_colors)
@@ -380,6 +381,22 @@ mod tests {
         assert_eq!(caps.color_support, ColorSupport::None);
         assert!(!caps.supports_emoji);
         assert!(!caps.supports_nerd_font);
+    }
+
+    #[test]
+    fn test_forced_font_keeps_colors_disabled() {
+        let detector = TerminalDetector::new();
+        let caps = detector.detect(
+            &AutoDetect::Bool(false),
+            &AutoDetect::Auto("auto".to_string()),
+            &AutoDetect::Auto("auto".to_string()),
+            true,
+            false,
+            false,
+        );
+
+        assert!(!caps.supports_colors());
+        assert!(caps.supports_nerd_font);
     }
 
     #[test]
