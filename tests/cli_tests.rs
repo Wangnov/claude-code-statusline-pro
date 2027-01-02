@@ -98,7 +98,7 @@ fn codex_snapshot(home: &Path) -> Value {
             "usage": {"context": {
                 "context_window_size": 400_000,
                 "used_tokens": 120_000,
-                "used_percentage": 30
+                "used_percentage": 28
             }}
         }
     })
@@ -230,7 +230,7 @@ show_gradient = true
     let tree = read_codex_tree(home.path(), &snapshot);
     let text = tree_text(&tree);
     for expected in [
-        "gpt-test ●",
+        "gpt-test high",
         "30.0%",
         "120.0k/400k",
         "5h 42%",
@@ -239,7 +239,7 @@ show_gradient = true
     ] {
         assert!(text.contains(expected), "missing {expected:?} in {text:?}");
     }
-    assert_eq!(text_color(&tree, "gpt-test").as_deref(), Some("cyan"));
+    assert_eq!(text_color(&tree, "gpt-test").as_deref(), Some("#34e2e2"));
     assert!(text_color(&tree, "█").is_some_and(|color| color.starts_with('#')));
     assert!(!text.contains('$'), "unknown cost must be hidden: {text:?}");
 

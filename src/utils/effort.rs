@@ -16,41 +16,14 @@ const SETTINGS_DIR: &str = ".claude";
 const SETTINGS_FILE: &str = "settings.json";
 const SETTINGS_LOCAL_FILE: &str = "settings.local.json";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffortLevel {
-    Low,
-    Medium,
-    High,
-    XHigh,
-    Max,
-    Ultra,
-}
+/// Levels accepted from env and settings, which may also hold non-levels such as `auto`.
+const CONFIGURABLE_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
-impl EffortLevel {
-    #[must_use]
-    pub fn from_value(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "low" => Some(Self::Low),
-            "medium" => Some(Self::Medium),
-            "high" => Some(Self::High),
-            "xhigh" => Some(Self::XHigh),
-            "max" => Some(Self::Max),
-            "ultra" => Some(Self::Ultra),
-            _ => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn symbol(self) -> &'static str {
-        match self {
-            Self::Low => "○",
-            Self::Medium => "◐",
-            Self::High => "●",
-            Self::XHigh => "◉",
-            Self::Max => "◈",
-            Self::Ultra => "◆",
-        }
-    }
+fn configured_level(value: &str) -> Option<String> {
+    let level = value.trim().to_ascii_lowercase();
+    CONFIGURABLE_LEVELS
+        .contains(&level.as_str())
+        .then_some(level)
 }
 
 /// The process-global inputs that effort resolution consults.
@@ -84,17 +57,17 @@ impl EffortEnv {
 }
 
 #[must_use]
-pub fn resolve_effort_level(input: &InputData) -> Option<EffortLevel> {
+pub fn resolve_effort_level(input: &InputData) -> Option<String> {
     resolve_effort_level_with(input, &EffortEnv::from_process())
 }
 
 /// Resolve the effort level from `input` against an explicit environment
 /// snapshot, rather than whatever the process environment currently holds.
 #[must_use]
-pub fn resolve_effort_level_with(input: &InputData, env: &EffortEnv) -> Option<EffortLevel> {
+pub fn resolve_effort_level_with(input: &InputData, env: &EffortEnv) -> Option<String> {
     // The live session level wins over configured defaults.
     if let Some(level) = input.extra.pointer("/effort/level").and_then(Value::as_str) {
-        return EffortLevel::from_value(level);
+        return Some(level.to_string());
     }
 
     if !has_claude_code_context(input, env) {
@@ -103,7 +76,7 @@ pub fn resolve_effort_level_with(input: &InputData, env: &EffortEnv) -> Option<E
 
     env.env_level
         .as_deref()
-        .and_then(EffortLevel::from_value)
+        .and_then(configured_level)
         .or_else(|| resolve_settings_effort(input, env))
 }
 
@@ -111,7 +84,7 @@ fn has_claude_code_context(input: &InputData, env: &EffortEnv) -> bool {
     env.claude_code_active || input.extra.get("version").and_then(Value::as_str).is_some()
 }
 
-fn resolve_settings_effort(input: &InputData, env: &EffortEnv) -> Option<EffortLevel> {
+fn resolve_settings_effort(input: &InputData, env: &EffortEnv) -> Option<String> {
     for path in settings_candidates(input, env) {
         if let Some(level) = read_effort_from_settings(path.as_path()) {
             return Some(level);
@@ -137,7 +110,7 @@ fn settings_candidates(input: &InputData, env: &EffortEnv) -> Vec<PathBuf> {
     paths
 }
 
-fn read_effort_from_settings(path: &Path) -> Option<EffortLevel> {
+fn read_effort_from_settings(path: &Path) -> Option<String> {
     let content = fs::read_to_string(path).ok()?;
     let value: Value = serde_json::from_str(&content).ok()?;
 
@@ -145,7 +118,7 @@ fn read_effort_from_settings(path: &Path) -> Option<EffortLevel> {
         .get("effortLevel")
         .or_else(|| value.get("effort_level"))
         .and_then(Value::as_str)
-        .and_then(EffortLevel::from_value)
+        .and_then(configured_level)
 }
 
 #[cfg(test)]
@@ -156,16 +129,6 @@ mod tests {
     use serial_test::serial;
     use std::ffi::OsString;
     use tempfile::tempdir;
-
-    #[test]
-    fn test_effort_symbol_mapping() {
-        assert_eq!(EffortLevel::Low.symbol(), "○");
-        assert_eq!(EffortLevel::Medium.symbol(), "◐");
-        assert_eq!(EffortLevel::High.symbol(), "●");
-        assert_eq!(EffortLevel::XHigh.symbol(), "◉");
-        assert_eq!(EffortLevel::Max.symbol(), "◈");
-        assert_eq!(EffortLevel::Ultra.symbol(), "◆");
-    }
 
     #[test]
     fn test_input_effort_takes_priority_over_env() {
@@ -180,16 +143,12 @@ mod tests {
         };
 
         assert_eq!(
-            resolve_effort_level_with(&with_level("xhigh"), &env),
-            Some(EffortLevel::XHigh)
+            resolve_effort_level_with(&with_level("xhigh"), &env).as_deref(),
+            Some("xhigh")
         );
         assert_eq!(
-            resolve_effort_level_with(&with_level("ultra"), &env),
-            Some(EffortLevel::Ultra)
-        );
-        assert_eq!(
-            resolve_effort_level_with(&with_level("minimal"), &env),
-            None
+            resolve_effort_level_with(&with_level("ultra"), &env).as_deref(),
+            Some("ultra")
         );
     }
 
@@ -215,8 +174,8 @@ mod tests {
         };
 
         assert_eq!(
-            resolve_effort_level_with(&input, &env),
-            Some(EffortLevel::XHigh)
+            resolve_effort_level_with(&input, &env).as_deref(),
+            Some("xhigh")
         );
         Ok(())
     }
@@ -246,8 +205,29 @@ mod tests {
         };
 
         assert_eq!(
-            resolve_effort_level_with(&input, &env),
-            Some(EffortLevel::High)
+            resolve_effort_level_with(&input, &env).as_deref(),
+            Some("high")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_non_level_env_falls_back_to_settings() -> Result<()> {
+        let home = tempdir()?;
+        write_settings(
+            home.path().join(".claude/settings.json"),
+            r#"{"effortLevel":"high"}"#,
+        )?;
+
+        let env = EffortEnv {
+            env_level: Some("auto".to_string()),
+            claude_code_active: true,
+            home: Some(home.path().to_path_buf()),
+        };
+
+        assert_eq!(
+            resolve_effort_level_with(&InputData::default(), &env).as_deref(),
+            Some("high")
         );
         Ok(())
     }
@@ -268,8 +248,8 @@ mod tests {
         };
 
         assert_eq!(
-            resolve_effort_level_with(&input, &env),
-            Some(EffortLevel::Max)
+            resolve_effort_level_with(&input, &env).as_deref(),
+            Some("max")
         );
         Ok(())
     }
@@ -297,8 +277,8 @@ mod tests {
         };
 
         assert_eq!(
-            resolve_effort_level_with(&input, &env),
-            Some(EffortLevel::High)
+            resolve_effort_level_with(&input, &env).as_deref(),
+            Some("high")
         );
     }
 

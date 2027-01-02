@@ -101,7 +101,8 @@ codex mcp add ccsp -- npx -y ccsp@latest codex-mcp
 与 Claude Code 中的差异：
 
 - **图标**：Codex 不会把终端信息传给 MCP server，自动检测可能失效。图标不对时请使用 `--force-nerd-font` 或 `--force-emoji`。
-- **费用**：使用 Codex 估算的会话费用；Codex 未提供时不显示。
+- **费用**：使用 Codex 估算的会话费用；Codex 未提供时不显示，例如使用 API key 或自定义 provider 时。
+- **上下文百分比**：按已用 token / 窗口大小计算，会比 Codex 自带状态栏的数值略高，后者扣除了固定基线。
 - **状态**：只有 Ready、Thinking、Tool 三种，没有工具名和错误详情；Codex 只在等待后台终端时显示 Tool。
 - **输出速度**：读取 Codex 本地会话日志计算。如果自定义了 `CODEX_HOME`，添加时需附带 `--env CODEX_HOME=<路径>`。
 

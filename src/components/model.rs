@@ -4,9 +4,7 @@
 
 use super::base::{Component, ComponentFactory, ComponentOutput, RenderContext};
 use crate::config::{BaseComponentConfig, Config, ModelComponentConfig};
-use crate::utils::effort::{
-    resolve_effort_level, resolve_effort_level_with, EffortEnv, EffortLevel,
-};
+use crate::utils::effort::{resolve_effort_level, resolve_effort_level_with, EffortEnv};
 use crate::utils::model_parser::parse_model_id;
 use async_trait::async_trait;
 
@@ -31,7 +29,7 @@ impl ModelComponent {
     }
 
     /// Resolve the effort level, honouring an injected environment when present.
-    fn effort_level(&self, ctx: &RenderContext) -> Option<EffortLevel> {
+    fn effort_level(&self, ctx: &RenderContext) -> Option<String> {
         self.effort_env.as_ref().map_or_else(
             || resolve_effort_level(ctx.input.as_ref()),
             |env| resolve_effort_level_with(ctx.input.as_ref(), env),
@@ -97,7 +95,7 @@ impl Component for ModelComponent {
 
         if let Some(level) = self.effort_level(ctx) {
             text.push(' ');
-            text.push_str(level.symbol());
+            text.push_str(&level);
         }
 
         // Select icon
@@ -340,7 +338,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_model_appends_effort_symbol_from_env() -> Result<()> {
+    async fn test_model_appends_effort_from_env() -> Result<()> {
         let input = build_input(|input| {
             input.model = Some(ModelInfo {
                 id: Some("claude-opus-4-1-20250805".to_string()),
@@ -368,13 +366,13 @@ mod tests {
 
         let output = component.render(&ctx).await;
         assert!(output.visible);
-        assert_eq!(output.text, "O4.1 ◉");
+        assert_eq!(output.text, "O4.1 xhigh");
 
         Ok(())
     }
 
     #[tokio::test]
-    async fn test_model_appends_effort_symbol_from_settings() -> Result<()> {
+    async fn test_model_appends_effort_from_settings() -> Result<()> {
         let home = tempdir()?;
         let project = tempdir()?;
 
@@ -419,7 +417,7 @@ mod tests {
         let output = component.render(&ctx).await;
 
         assert!(output.visible);
-        assert_eq!(output.text, "S4.5 ◈");
+        assert_eq!(output.text, "S4.5 max");
 
         Ok(())
     }
@@ -459,7 +457,7 @@ mod tests {
         restore_env("CLAUDE_CODE_EFFORT_LEVEL", original_effort);
 
         assert!(output.visible);
-        assert_eq!(output.text, "O4.1 ◉");
+        assert_eq!(output.text, "O4.1 xhigh");
     }
 
     // ==================== 边缘情况测试 ====================

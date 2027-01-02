@@ -206,9 +206,9 @@ fn input_from_snapshot(state: &Value, speed: Option<f64>) -> Result<InputData> {
             "five_hour": rate_limit_window(state, FIVE_HOUR_MINUTES),
             "seven_day": rate_limit_window(state, SEVEN_DAY_MINUTES),
         },
+        // 不传 Codex 的 `used_percentage`:它取整且扣除了固定基线,与旁边的用量数字对不上。
         "context_window": {
             "context_window_size": context["context_window_size"],
-            "used_percentage": context["used_percentage"],
             "current_usage": {"input_tokens": context["used_tokens"]},
         },
         "effort": {"level": thread["model"]["reasoning_level"]},
@@ -280,16 +280,19 @@ fn line_row(line: &Line<'_>) -> Value {
     })
 }
 
-/// classic 主题输出 16 色索引,其余颜色为 RGB。Codex 只有 8 个基础色名,亮色并入同名基础色。
+/// classic 主题输出 16 色索引,其余颜色为 RGB。Codex 只有 8 个基础色名,亮色改用 Tango 调色板的 RGB。
 fn codex_color(color: Option<Color>) -> Option<String> {
     const NAMES: [&str; 8] = [
         "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
     ];
+    // 亮黑取中灰而非 Tango 的 #555753,后者在深色终端上难以辨认。
+    const BRIGHT: [&str; 8] = [
+        "#808080", "#ef2929", "#8ae234", "#fce94f", "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec",
+    ];
     match color? {
         Color::Rgb(r, g, b) => Some(format!("#{r:02x}{g:02x}{b:02x}")),
-        // 亮黑即深灰,并入 black 会在深色终端上看不见。
-        Color::Indexed(8) => Some("#808080".to_string()),
-        Color::Indexed(index @ 0..=15) => Some(NAMES[usize::from(index % 8)].to_string()),
+        Color::Indexed(index @ 0..=7) => Some(NAMES[usize::from(index)].to_string()),
+        Color::Indexed(index @ 8..=15) => Some(BRIGHT[usize::from(index - 8)].to_string()),
         _ => None,
     }
 }
